@@ -1,0 +1,3 @@
+# Une bibliothèque par ligne (Kivy et Python sont déjà inclus). Exemple :
+# requests
+# pillow

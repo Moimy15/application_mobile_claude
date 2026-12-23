@@ -1,0 +1,10 @@
+.buildozer/
+bin/
+ios-build/
+venv/
+__pycache__/
+*.pyc
+*.keystore
+*.p12
+*.mobileprovision
+.DS_Store

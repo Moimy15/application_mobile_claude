@@ -1,0 +1,50 @@
+name: Android (APK)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Outils système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip autoconf automake libtool libtool-bin pkg-config cmake \
+            zlib1g-dev libncurses-dev libffi-dev libssl-dev autopoint gettext
+      - name: SDK Android
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          mkdir -p "$ANDROID_HOME/tools/bin"
+          ln -sf "$SDKM" "$ANDROID_HOME/tools/bin/sdkmanager"
+      - uses: actions/cache@v5
+        with:
+          path: ~/.buildozer
+          key: android-${{ hashFiles('buildozer.spec', 'requirements.txt') }}
+      - name: Compilation
+        run: |
+          python -m venv venv
+          source venv/bin/activate
+          pip install buildozer==1.6.0 "cython<3" setuptools
+          EXTRA=$(sed 's/#.*//' requirements.txt | tr -d ' \r' | grep . | paste -sd, - || true)
+          BASE=$(sed -n 's/^requirements *= *//p' buildozer.spec)
+          export APP_REQUIREMENTS="$BASE${EXTRA:+,$EXTRA}"
+          export APP_ANDROID_SDK_PATH="$ANDROID_HOME"
+          export APP_ANDROID_SKIP_UPDATE=1
+          buildozer android debug
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android-apk
+          path: bin/*.apk
+          if-no-files-found: error
