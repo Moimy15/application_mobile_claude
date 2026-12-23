@@ -6,8 +6,6 @@ package.domain = org.example
 version = 1.0.0
 
 source.dir = app
-# Vide = TOUS les fichiers de app/ sont embarqués
-source.include_exts =
 icon.filename = %(source.dir)s/../ressources/icon.png
 presplash.filename = %(source.dir)s/../ressources/presplash.png
 
