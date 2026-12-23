@@ -20,7 +20,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y zip unzip autoconf automake libtool libtool-bin pkg-config cmake \
-            zlib1g-dev libncurses-dev libffi-dev libssl-dev autopoint gettext
+            zlib1g-dev libncurses-dev libffi-dev libssl-dev autopoint gettext libltdl-dev
       - name: SDK Android
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
