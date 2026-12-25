@@ -1,0 +1,70 @@
+workflows:
+  ios-ipa:
+    name: iOS (IPA non signée)
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: '16.4'
+    cache:
+      cache_paths:
+      - $CM_BUILD_DIR/ios-build/build
+      - $CM_BUILD_DIR/ios-build/dist
+    scripts:
+    - name: Outils
+      script: |
+        python3 -m venv $HOME/venv
+        source $HOME/venv/bin/activate
+        brew install autoconf automake libtool pkg-config
+        pip install kivy-ios==2025.5.17 "cython==3.0.11" setuptools
+    - name: Réglages lus dans buildozer.spec
+      script: |
+        set -e
+        source $HOME/venv/bin/activate
+        python - <<'PY' >> "$CM_ENV"
+        import configparser
+        c = configparser.ConfigParser(interpolation=None)
+        c.read("buildozer.spec", encoding="utf-8")
+        a = c["app"]
+        name = a["package.name"].lower()
+        print(f"APP_NAME={name}")
+        print(f"APP_TITLE={a['title']}")
+        print(f"APP_ID={a['package.domain']}.{name}")
+        print(f"APP_VERSION={a['version']}")
+        PY
+    - name: Bibliothèques iOS
+      script: |
+        set -e
+        source $HOME/venv/bin/activate
+        mkdir -p ios-build && cd ios-build
+        toolchain build python3 kivy
+        RECIPES=$(toolchain recipes)
+        for p in $(sed 's/#.*//' ../requirements.txt | tr -d '\r'); do
+          n=$(echo "$p" | sed 's/[<>=].*//' | tr 'A-Z' 'a-z')
+          if echo "$RECIPES" | grep -qiw "^$n"; then toolchain build "$n"; else toolchain pip install "$p"; fi
+        done
+    - name: Projet Xcode
+      script: |
+        set -e
+        source $HOME/venv/bin/activate
+        cd ios-build
+        toolchain create "$APP_NAME" "$CM_BUILD_DIR/app"
+        toolchain icon "$APP_NAME-ios/$APP_NAME.xcodeproj" "$CM_BUILD_DIR/ressources/icon.png"
+        PLIST="$APP_NAME-ios/$APP_NAME-Info.plist"
+        PB=/usr/libexec/PlistBuddy
+        $PB -c "Set :CFBundleIdentifier $APP_ID" "$PLIST"
+        $PB -c "Set :CFBundleDisplayName $APP_TITLE" "$PLIST"
+        $PB -c "Set :CFBundleShortVersionString $APP_VERSION" "$PLIST"
+        $PB -c "Set :CFBundleVersion $APP_VERSION" "$PLIST"
+    - name: Compilation
+      script: |
+        set -e
+        source $HOME/venv/bin/activate
+        cd "ios-build/$APP_NAME-ios"
+        xcodebuild -project "$APP_NAME.xcodeproj" -target "$APP_NAME" -configuration Release \
+          -sdk iphoneos SYMROOT="$PWD/out" PRODUCT_BUNDLE_IDENTIFIER="$APP_ID" \
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+        mkdir Payload
+        cp -R out/Release-iphoneos/*.app Payload/
+        zip -qry "$CM_BUILD_DIR/$APP_NAME-non-signee.ipa" Payload
+    artifacts:
+    - '*.ipa'
